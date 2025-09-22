@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Howrse Widget • 660×800</title>
+  <style>
+    html,body { margin:0; padding:0; background:transparent; }
+    .frame { width:660px; height:800px; margin:0 auto; display:block; }
+  </style>
+</head>
+<body>
+  <div class="frame">
+    <!-- === Your original SVG content === -->
+    <svg id="stage" width="660" height="800" viewBox="0 0 660 800"
+         xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+
+      <!-- Background Layer -->
+      <g id="bg">
+        <image id="bgimg"
+          href="https://i.imgur.com/OaLWQpo.png" xlink:href="https://i.imgur.com/OaLWQpo.png"
+          x="0" y="0" width="660" height="800" preserveAspectRatio="xMidYMid slice" />
+      </g>
+
+      <!-- Textbox Layer (below Raccoon; starts offscreen, rises to y=0) -->
+      <g id="textbox" transform="translate(0, 820)">
+        <image
+          href="https://i.imgur.com/dTo49HQ.png" xlink:href="https://i.imgur.com/dTo49HQ.png"
+          x="0" y="0" width="660" height="800" preserveAspectRatio="xMidYMid slice" />
+
+        <!-- LEFT scroll box -->
+        <foreignObject x="41" y="43" width="292" height="296">
+          <div xmlns="http://www.w3.org/1999/xhtml" style="width:100%;height:100%;overflow:hidden;">
+            <textarea rows="30" cols="40" wrap="soft"
+              style="width:calc(100% + 24px);height:100%;background:transparent;color:white;border:none;resize:none;outline:none;overflow:auto;">
+Lorem Ipsum.
+            </textarea>
+          </div>
+        </foreignObject>
+
+        <!-- RIGHT scroll box -->
+        <foreignObject x="379" y="44" width="241" height="712">
+          <div xmlns="http://www.w3.org/1999/xhtml" style="width:100%;height:100%;overflow:hidden;">
+            <textarea rows="50" cols="28" wrap="soft"
+              style="width:calc(100% + 24px);height:100%;background:transparent;color:white;border:none;resize:none;outline:none;overflow:auto;">
+Lorem Ipsum.
+            </textarea>
+          </div>
+        </foreignObject>
+      </g>
+
+      <!-- Deco Layer (above Textbox; rises with it) -->
+      <g id="deco" transform="translate(0, 820)">
+        <image
+          href="https://i.imgur.com/Q2drVXn.png" xlink:href="https://i.imgur.com/Q2drVXn.png"
+          x="0" y="0" width="660" height="800" preserveAspectRatio="xMidYMid slice" />
+      </g>
+
+      <!-- Raccoon Layer -->
+      <g id="raccoon">
+        <image
+          href="https://i.imgur.com/CFHild6.png" xlink:href="https://i.imgur.com/CFHild6.png"
+          x="0" y="0" width="660" height="800" preserveAspectRatio="xMidYMid slice" />
+      </g>
+
+      <!-- Moon Layer (top; moves fully offscreen as others finish) -->
+      <g id="moon" transform="translate(0, 0)">
+        <image
+          href="https://i.imgur.com/Hv5wk45.png" xlink:href="https://i.imgur.com/Hv5wk45.png"
+          x="0" y="0" width="660" height="800" preserveAspectRatio="xMidYMid slice" />
+      </g>
+
+      <!-- Overlay that tracks the Moon with a slight delay -->
+      <g id="moonOverlayGroup" transform="translate(0,0)">
+        <image id="moonOverlayImg"
+          href="https://i.imgur.com/jIhXTgv.gif" xlink:href="https://i.imgur.com/jIhXTgv.gif"
+          x="270" y="130" width="120" height="120" preserveAspectRatio="xMidYMid meet" />
+      </g>
+    </svg>
+
+    <script>
+      (function () {
+        /* =========================
+           Tunables
+           ========================= */
+        const minLiftCtrl   = -300;
+        const maxLiftCtrl   = 0;
+
+        const textboxStartY = 820;
+        const textboxEndY   = 0;
+        const decoOffset    = 0;
+
+        const moonCenterX = 330;
+        const moonCenterY = 190;
+        const moonDiameterPx = 400;
+        const overlaySize    = Math.round(0.75 * moonDiameterPx);
+        const overlayLag     = 0.18;
+
+        /* ========================= */
+        let ctrl = 0;
+
+        const stage   = document.getElementById("stage");
+        const moon    = document.getElementById("moon");
+        const textbox = document.getElementById("textbox");
+        const deco    = document.getElementById("deco");
+        const overlayGroup = document.getElementById("moonOverlayGroup");
+        const overlayImg   = document.getElementById("moonOverlayImg");
+
+        const overlayBaseX = Math.round(moonCenterX - overlaySize / 2);
+        const overlayBaseY = Math.round(moonCenterY - overlaySize / 2);
+        overlayImg.setAttribute("x", String(overlayBaseX));
+        overlayImg.setAttribute("y", String(overlayBaseY));
+        overlayImg.setAttribute("width", String(overlaySize));
+        overlayImg.setAttribute("height", String(overlaySize));
+
+        function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+        function lerp(a, b, t)  { return a + (b - a) * t; }
+        function easeMoon(t) { return t * t; }
+
+        let overlayY = 0;
+        let overlayTargetY = 0;
+        let rafId = null;
+
+        function animateOverlay() {
+          overlayY += (overlayTargetY - overlayY) * overlayLag;
+          overlayGroup.setAttribute("transform", "translate(0," + Math.round(overlayY) + ")");
+          if (Math.abs(overlayTargetY - overlayY) > 0.5) {
+            rafId = requestAnimationFrame(animateOverlay);
+          } else {
+            rafId = null;
+          }
+        }
+
+        function render() {
+          const progress = (maxLiftCtrl - ctrl) / (maxLiftCtrl - minLiftCtrl);
+
+          const ty = Math.round(lerp(textboxStartY, textboxEndY, progress));
+          textbox.setAttribute("transform", "translate(0," + ty + ")");
+          deco.setAttribute("transform", "translate(0," + (ty + decoOffset) + ")");
+
+          const moonY = Math.round(lerp(0, -800, easeMoon(progress)));
+          moon.setAttribute("transform", "translate(0," + moonY + ")");
+
+          overlayTargetY = moonY;
+          if (rafId === null) rafId = requestAnimationFrame(animateOverlay);
+        }
+
+        render();
+
+        function isOverTextArea(ev) {
+          const t = ev.target;
+          return t && (t.tagName === 'TEXTAREA' || (t.closest && t.closest('textarea')));
+        }
+
+        window.addEventListener("wheel", function (e) {
+          if (isOverTextArea(e)) return;
+          e.preventDefault();
+          ctrl = clamp(ctrl - e.deltaY * 0.25, minLiftCtrl, maxLiftCtrl);
+          render();
+        }, { passive: false });
+
+        let dragging = false, startY = 0, startCtrl = 0;
+        function getClientY(evt) { return (evt.touches && evt.touches.length) ? evt.touches[0].clientY : evt.clientY; }
+        function onDown(e){ if (isOverTextArea(e)) return; dragging = true; startY = getClientY(e); startCtrl = ctrl; }
+        function onMove(e){ if(!dragging) return; const dy = getClientY(e)-startY; ctrl = clamp(startCtrl + dy, minLiftCtrl, maxLiftCtrl); render(); }
+        function onUp(){ dragging = false; }
+
+        stage.addEventListener("pointerdown", onDown);
+        window.addEventListener("pointermove", onMove);
+        window.addEventListener("pointerup", onUp);
+
+        stage.addEventListener("touchstart", onDown, { passive:false });
+        window.addEventListener("touchmove", function(e){ if(dragging){ e.preventDefault(); onMove(e);} }, { passive:false });
+        window.addEventListener("touchend", onUp);
+
+        window.addEventListener("keydown", function (e) {
+          if (isOverTextArea(e)) return;
+          if (e.key === "ArrowUp")   { ctrl = clamp(ctrl - 20, minLiftCtrl, maxLiftCtrl); render(); }
+          if (e.key === "ArrowDown") { ctrl = clamp(ctrl + 20, minLiftCtrl, maxLiftCtrl); render(); }
+        });
+
+        [["#bgimg"],["#raccoon image"],["#moon image"],["#textbox image"],["#deco image"],["#moonOverlayImg"]].forEach(sel => {
+          const node = document.querySelector(sel);
+          if (!node) return;
+          const src = node.getAttribute("href");
+          const img = new Image();
+          img.onerror = () => console.warn("Failed to load:", src, "(Try .jpg/.png if needed.)");
+          img.src = src;
+        });
+      })();
+    </script>
+  </div>
+
+  <!-- (Optional) post size to parent; most hosts ignore it, harmless if blocked -->
+  <script>
+    (function(){ var h = document.querySelector('.frame')?.offsetHeight || 800;
+      try { parent.postMessage({ type: "howrseWidgetSize", height: h }, "*"); } catch(e){} })();
+  </script>
+</body>
+</html>
